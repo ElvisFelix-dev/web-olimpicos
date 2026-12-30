@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "OlimpicosBoard",
+    "slug": "olimpicosboard",
+    "version": "1.7.0",
+    "orientation": "portrait",
+    "scheme": "olimpicosboard",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#D9B45B",
+          "defaultChannel": "default"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "android": {
+      "package": "com.olimpicosboard.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#050B1D"
+      }
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#050B1D"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "a206f90d-b5c7-40b8-80cb-d24fab36afa5"
+      }
+    },
+    "owner": "elvis_jaspion"
+  }
+}
