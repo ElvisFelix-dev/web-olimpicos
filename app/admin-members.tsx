@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/Screen';
@@ -77,6 +77,18 @@ export default function AdminMembersScreen() {
     } catch(e){setError(e instanceof Error?e.message:'Falha ao criar convite.');}
     finally{setBusy(false);}
   };
+  const shareInvitation=async()=>{
+    if(!inviteToken)return;
+    try{
+      await Share.share({
+        title:'Convite para o OlimpicosBoard',
+        message:`Você foi convidado para participar do OlimpicosBoard! Entre no nosso grupo e venha disputar partidas conosco.\n\nAcesse pelo link: ${inviteToken}`,
+      });
+    }catch(e){
+      setError(e instanceof Error?e.message:'Não foi possível abrir o compartilhamento.');
+    }
+  };
+
   const revokeInvitation=async(id:string)=>{
     setBusy(true);setError('');
     try{const token=await getToken();await authenticatedRequest(`/invitations/${id}/revoke`,token,{method:'PATCH'});setInvitations(current=>current.map(x=>x._id===id?{...x,revokedAt:new Date().toISOString()}:x));}
@@ -105,7 +117,14 @@ export default function AdminMembersScreen() {
       <View style={styles.sectionHead}><View style={styles.icon}><Ionicons name="mail-unread-outline" size={19} color={colors.gold}/></View><View style={{flex:1}}><AppText weight="bold">Convites para novos membros</AppText><AppText muted style={styles.hint}>Convites individuais com validade de 7 dias.</AppText></View></View>
       <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="E-mail (opcional)" placeholderTextColor={colors.textMuted} style={styles.input}/>
       <ActionButton label={busy?'Aguarde...':'Gerar convite'} icon="link-outline" onPress={createInvitation} disabled={busy}/>
-      {inviteToken?<View style={styles.token}><AppText muted style={styles.hint}>Link gerado · selecione e copie para compartilhar</AppText><AppText selectable style={styles.tokenText}>{inviteToken}</AppText></View>:null}
+      {inviteToken?<View style={styles.token}>
+        <AppText muted style={styles.hint}>Link de convite gerado</AppText>
+        <AppText selectable style={styles.tokenText}>{inviteToken}</AppText>
+        <Pressable onPress={shareInvitation} style={styles.shareButton} accessibilityRole="button" accessibilityLabel="Compartilhar convite">
+          <Ionicons name="share-social-outline" size={17} color={colors.white}/>
+          <AppText color={colors.white} weight="bold" style={styles.shareButtonText}>Compartilhar convite</AppText>
+        </Pressable>
+      </View>:null}
       {invitations.slice(0,8).map(item=><View key={item._id} style={styles.simpleRow}><View style={{flex:1}}><AppText weight="medium" style={styles.rowTitle}>{item.email||'Convite sem e-mail'}</AppText><AppText muted style={styles.hint}>{item.usedCount}/{item.maxUses} usos · expira {new Date(item.expiresAt).toLocaleDateString('pt-BR')}</AppText></View><AppText color={item.revokedAt?colors.danger:item.usedCount>=item.maxUses?colors.success:colors.gold} style={styles.smallStatus}>{item.revokedAt?'Revogado':item.usedCount>=item.maxUses?'Utilizado':'Ativo'}</AppText>{!item.revokedAt&&item.usedCount<item.maxUses?<Pressable disabled={busy} onPress={()=>revokeInvitation(item._id)}><Ionicons name="close-circle-outline" size={20} color={colors.danger}/></Pressable>:null}</View>)}
     </Panel>
     <Panel style={styles.panel}>
@@ -127,4 +146,4 @@ function MemberCard({member,busy,onSave,onToggle}:{member:Member;busy:boolean;on
   <View style={styles.actions}><Pressable disabled={busy||name.trim().length<2||nickname.trim().length<2} onPress={()=>onSave({...member,name:name.trim(),nickname:nickname.trim(),bio})} style={styles.save}><Ionicons name="save-outline" size={15} color={colors.white}/><AppText color={colors.white} weight="bold" style={styles.actionText}>Salvar</AppText></Pressable><Pressable disabled={busy} onPress={()=>onToggle(member)} style={styles.toggle}><Ionicons name={member.isActive?'ban-outline':'checkmark-circle-outline'} size={15} color={member.isActive?colors.danger:colors.success}/><AppText color={member.isActive?colors.danger:colors.success} weight="bold" style={styles.actionText}>{member.isActive?'Bloquear':'Reativar'}</AppText></Pressable></View>
  </View>;
 }
-const styles=StyleSheet.create({page:{paddingBottom:32},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:18},kicker:{fontSize:9,letterSpacing:1.7,color:colors.danger},title:{fontSize:27,marginTop:7,marginBottom:17},panel:{padding:14,marginBottom:13},sectionHead:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:13},icon:{width:38,height:38,borderRadius:12,backgroundColor:colors.goldSoft,alignItems:'center',justifyContent:'center'},hint:{fontSize:10,lineHeight:15,marginTop:3},input:{minHeight:41,borderWidth:1,borderColor:colors.border,borderRadius:10,backgroundColor:'#071126',color:colors.text,paddingHorizontal:11,fontSize:11,marginBottom:8},filters:{flexDirection:'row',gap:7,marginVertical:7},chip:{paddingHorizontal:11,paddingVertical:8,borderRadius:20,borderWidth:1,borderColor:colors.border},chipActive:{backgroundColor:colors.primary,borderColor:colors.primary},chipText:{fontSize:10},member:{paddingVertical:12,borderTopWidth:1,borderTopColor:colors.border},memberHead:{flexDirection:'row',alignItems:'center',gap:9,marginBottom:10},avatar:{width:36,height:36,borderRadius:18},avatarFallback:{width:36,height:36,borderRadius:18,backgroundColor:colors.surfaceElevated,alignItems:'center',justifyContent:'center'},smallStatus:{fontSize:9,letterSpacing:.5},actions:{flexDirection:'row',gap:8,marginTop:3},save:{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:colors.primary,paddingHorizontal:12,paddingVertical:9,borderRadius:9},toggle:{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:10,paddingVertical:9,borderRadius:9,backgroundColor:colors.surfaceElevated},actionText:{fontSize:10},simpleRow:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:10,borderTopWidth:1,borderTopColor:colors.border},rowTitle:{fontSize:11},token:{marginTop:12,padding:11,borderRadius:10,backgroundColor:colors.goldSoft,borderWidth:1,borderColor:colors.gold},tokenText:{fontSize:10,color:colors.text,marginTop:6},empty:{textAlign:'center',padding:16},message:{marginTop:8}});
+const styles=StyleSheet.create({page:{paddingBottom:32},back:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:18},kicker:{fontSize:9,letterSpacing:1.7,color:colors.danger},title:{fontSize:27,marginTop:7,marginBottom:17},panel:{padding:14,marginBottom:13},sectionHead:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:13},icon:{width:38,height:38,borderRadius:12,backgroundColor:colors.goldSoft,alignItems:'center',justifyContent:'center'},hint:{fontSize:10,lineHeight:15,marginTop:3},input:{minHeight:41,borderWidth:1,borderColor:colors.border,borderRadius:10,backgroundColor:'#071126',color:colors.text,paddingHorizontal:11,fontSize:11,marginBottom:8},filters:{flexDirection:'row',gap:7,marginVertical:7},chip:{paddingHorizontal:11,paddingVertical:8,borderRadius:20,borderWidth:1,borderColor:colors.border},chipActive:{backgroundColor:colors.primary,borderColor:colors.primary},chipText:{fontSize:10},member:{paddingVertical:12,borderTopWidth:1,borderTopColor:colors.border},memberHead:{flexDirection:'row',alignItems:'center',gap:9,marginBottom:10},avatar:{width:36,height:36,borderRadius:18},avatarFallback:{width:36,height:36,borderRadius:18,backgroundColor:colors.surfaceElevated,alignItems:'center',justifyContent:'center'},smallStatus:{fontSize:9,letterSpacing:.5},actions:{flexDirection:'row',gap:8,marginTop:3},save:{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:colors.primary,paddingHorizontal:12,paddingVertical:9,borderRadius:9},toggle:{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:10,paddingVertical:9,borderRadius:9,backgroundColor:colors.surfaceElevated},actionText:{fontSize:10},simpleRow:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:10,borderTopWidth:1,borderTopColor:colors.border},rowTitle:{fontSize:11},token:{marginTop:12,padding:11,borderRadius:10,backgroundColor:colors.goldSoft,borderWidth:1,borderColor:colors.gold},tokenText:{fontSize:10,color:colors.text,marginTop:6},shareButton:{minHeight:40,marginTop:12,paddingHorizontal:13,borderRadius:10,backgroundColor:colors.primary,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},shareButtonText:{fontSize:11},empty:{textAlign:'center',padding:16},message:{marginTop:8}});

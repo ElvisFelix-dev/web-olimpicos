@@ -1,15 +1,18 @@
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { runOnJS } from 'react-native-worklets';
 import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import { Panel } from '@/components/Panel';
 import { ActionButton } from '@/components/ActionButton';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/spacing';
+import { authenticatedRequest } from '@/services/api';
+import { tokenStorage } from '@/services/tokenStorage';
 
 type DieSides = 4 | 6 | 8 | 10 | 12 | 20;
 type RollRecord = { id: string; label: string; values: number[]; total: number; time: string };
@@ -51,7 +54,9 @@ function WheelGraphic({ options }: { options: string[] }) {
 
 export default function ToolsScreen() {
   const router = useRouter();
-  const [options, setOptions] = useState(['Jogador 1', 'Jogador 2', 'Jogador 3', 'Jogador 4']);
+  const [options, setOptions] = useState<string[]>([]);
+  const [wheelLoading, setWheelLoading] = useState(true);
+  const [wheelError, setWheelError] = useState('');
   const [newOption, setNewOption] = useState('');
   const [wheelResult, setWheelResult] = useState('');
   const [wheelSpinning, setWheelSpinning] = useState(false);
@@ -62,10 +67,46 @@ export default function ToolsScreen() {
   const rotation = useSharedValue(0);
   const wheelStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
 
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const loadPlayers = async () => {
+      setWheelLoading(true);
+      setWheelError('');
+      try {
+        const token = await tokenStorage.getAccess();
+        if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
+        const [rankingData, guestData] = await Promise.all([
+          authenticatedRequest<Array<{ player?: { _id?: string; name?: string; nickname?: string }; isGuest?: boolean }>>('/rankings/global', token),
+          authenticatedRequest<Array<{ displayName?: string; status?: string }>>('/guests', token).catch(() => []),
+        ]);
+        const memberNames = (Array.isArray(rankingData) ? rankingData : [])
+          .filter(row => !row.isGuest && row.player)
+          .map(row => row.player?.nickname || row.player?.name || '')
+          .filter(Boolean);
+        const guestNames = (Array.isArray(guestData) ? guestData : [])
+          .filter(guest => guest.status === 'active')
+          .map(guest => guest.displayName || '')
+          .filter(Boolean);
+        const names = [...new Map([...memberNames, ...guestNames].map(name => [name.trim().toLocaleLowerCase(), name.trim()])).values()];
+        if (active) {
+          setOptions(current => current.length ? current : names);
+          if (!names.length) setWheelError('Ainda não há jogadores no ranking. Você pode adicionar nomes manualmente.');
+        }
+      } catch (error) {
+        if (active) setWheelError(error instanceof Error ? error.message : 'Não foi possível carregar os jogadores.');
+      } finally {
+        if (active) setWheelLoading(false);
+      }
+    };
+    loadPlayers();
+    return () => { active = false; };
+  }, []));
+
   const totalDice = selectedDice.length * diceCount;
   const wheelSubtitle = useMemo(() => `${options.length} ${options.length === 1 ? 'opção disponível' : 'opções disponíveis'}`, [options.length]);
 
   const addOption = () => {
+    if (wheelSpinning) return;
     const value = newOption.trim();
     if (!value || options.some(item => item.toLocaleLowerCase() === value.toLocaleLowerCase())) return;
     setOptions(current => [...current, value]);
@@ -73,22 +114,39 @@ export default function ToolsScreen() {
     setWheelResult('');
   };
 
+  const finishWheelSpin = (winner: string) => {
+    setWheelResult(winner);
+    setWheelSpinning(false);
+  };
+
   const spinWheel = () => {
     if (wheelSpinning || options.length < 2) return;
     setWheelSpinning(true);
-    const winner = options[Math.floor(Math.random() * options.length)];
-    rotation.value = withTiming(rotation.value + 1800 + Math.floor(Math.random() * 900), {
-      duration: 1900,
+    setWheelResult('');
+
+    // Align the center of a randomly chosen slice with the fixed pointer.
+    // After calculating the final angle, derive the displayed result from
+    // the slice physically under the pointer (rather than trusting a
+    // separately stored winner value).
+    const sliceAngle = 360 / options.length;
+    const targetIndex = Math.floor(Math.random() * options.length);
+    const targetCenterAngle = (targetIndex + 0.5) * sliceAngle;
+    const currentAngle = ((rotation.value % 360) + 360) % 360;
+    const desiredRotation = (360 - targetCenterAngle + 360) % 360;
+    const alignmentDelta = (desiredRotation - currentAngle + 360) % 360;
+    const extraTurns = 6 + Math.floor(Math.random() * 3);
+    const targetRotation = rotation.value + extraTurns * 360 + alignmentDelta;
+    const finalWheelAngle = ((targetRotation % 360) + 360) % 360;
+    const pointerLocalAngle = (360 - finalWheelAngle + 360) % 360;
+    const landedIndex = Math.min(options.length - 1, Math.floor(pointerLocalAngle / sliceAngle));
+    const landedName = options[landedIndex];
+
+    rotation.value = withTiming(targetRotation, {
+      duration: 5200,
       easing: Easing.out(Easing.cubic),
     }, finished => {
-      if (finished) {
-        // The result is applied after the visual spin in the UI thread callback.
-      }
+      if (finished) runOnJS(finishWheelSpin)(landedName);
     });
-    setTimeout(() => {
-      setWheelResult(winner);
-      setWheelSpinning(false);
-    }, 1950);
   };
 
   const toggleDie = (die: DieSides) => {
@@ -127,7 +185,7 @@ export default function ToolsScreen() {
         <View style={styles.sectionIcon}><Ionicons name="disc-outline" size={21} color={colors.primary}/></View>
         <View style={{ flex: 1 }}>
           <AppText weight="bold" style={styles.sectionTitle}>Roleta personalizada</AppText>
-          <AppText muted style={styles.sectionHint}>{wheelSubtitle} · adicione ou remova opções</AppText>
+          <AppText muted style={styles.sectionHint}>{wheelLoading ? 'Carregando jogadores do grupo...' : `${wheelSubtitle} · nomes do grupo e opções personalizadas`}</AppText>
         </View>
       </View>
       <Panel style={styles.card}>
@@ -144,6 +202,7 @@ export default function ToolsScreen() {
         <View style={styles.inputRow}>
           <TextInput
             value={newOption}
+            editable={!wheelSpinning}
             onChangeText={setNewOption}
             onSubmitEditing={addOption}
             placeholder="Digite uma opção..."
@@ -151,15 +210,17 @@ export default function ToolsScreen() {
             style={styles.input}
             returnKeyType="done"
           />
-          <Pressable onPress={addOption} style={styles.addButton} accessibilityRole="button" accessibilityLabel="Adicionar opção">
+          <Pressable onPress={addOption} disabled={wheelSpinning} style={[styles.addButton, wheelSpinning && { opacity: 0.5 }]} accessibilityRole="button" accessibilityLabel="Adicionar opção">
             <Ionicons name="add" size={22} color={colors.white}/>
           </Pressable>
         </View>
+        {wheelLoading ? <View style={styles.rosterLoading}><ActivityIndicator color={colors.gold}/><AppText muted style={styles.helper}>Buscando jogadores do grupo...</AppText></View> : null}
+        {!wheelLoading && wheelError ? <AppText muted style={styles.helper}>{wheelError}</AppText> : null}
         <View style={styles.optionList}>
           {options.map((option, index) => <View key={`${option}-${index}`} style={styles.optionChip}>
             <View style={[styles.optionDot, { backgroundColor: WHEEL_COLORS[index % WHEEL_COLORS.length] }]}/>
             <AppText style={styles.optionText} numberOfLines={1}>{option}</AppText>
-            <Pressable onPress={() => { setOptions(current => current.filter((_, itemIndex) => itemIndex !== index)); setWheelResult(''); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remover ${option}`}>
+            <Pressable disabled={wheelSpinning} onPress={() => { setOptions(current => current.filter((_, itemIndex) => itemIndex !== index)); setWheelResult(''); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remover ${option}`}>
               <Ionicons name="close-circle" size={17} color={colors.textMuted}/>
             </Pressable>
           </View>)}
@@ -262,6 +323,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', gap: 8, marginBottom: 11 },
   input: { flex: 1, minWidth: 0, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, color: colors.text, paddingHorizontal: 12, paddingVertical: 11, fontFamily: 'Roboto_400Regular', fontSize: 13 },
   addButton: { width: 44, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  rosterLoading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   optionList: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 15 },
   optionChip: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.surfaceElevated, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 7 },
   optionDot: { width: 7, height: 7, borderRadius: 4 },

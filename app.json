@@ -2,7 +2,7 @@
   "expo": {
     "name": "OlimpicosBoard",
     "slug": "olimpicosboard",
-    "version": "1.8.0",
+    "version": "1.8.1",
     "orientation": "portrait",
     "scheme": "olimpicosboard",
     "userInterfaceStyle": "dark",
@@ -32,7 +32,24 @@
         "backgroundColor": "#050B1D"
       },
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 3
+      "versionCode": 7,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "api-olimpicos.onrender.com",
+              "pathPrefix": "/invite"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "androidNavigationBar": {
       "backgroundColor": "#0A1024",
