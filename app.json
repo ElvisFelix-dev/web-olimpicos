@@ -2,7 +2,7 @@
   "expo": {
     "name": "OlimpicosBoard",
     "slug": "olimpicosboard",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "orientation": "portrait",
     "scheme": "olimpicosboard",
     "userInterfaceStyle": "dark",
@@ -30,7 +30,13 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#050B1D"
-      }
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "versionCode": 2
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#0A1024",
+      "barStyle": "light-content"
     },
     "icon": "./assets/icon.png",
     "splash": {
@@ -40,6 +46,11 @@
     },
     "ios": {
       "supportsTablet": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a206f90d-b5c7-40b8-80cb-d24fab36afa5"
+      }
     }
   }
 }

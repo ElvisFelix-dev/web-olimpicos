@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, Redirect, useRouter } from 'expo-router';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import { Panel } from '@/components/Panel';
 import { ActionButton } from '@/components/ActionButton';
@@ -28,8 +28,9 @@ export default function LoginScreen() {
     finally { setBusy(false); }
   };
 
-  return <Screen>
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
+  return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.keyboard} keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
       <Animated.View entering={FadeInDown.duration(450)} style={styles.content}>
         <View style={styles.brand}>
           <Image source={require('../assets/icon.png')} style={styles.logo} resizeMode="contain"/>
@@ -66,14 +67,17 @@ export default function LoginScreen() {
         </View>
         <AppText muted style={styles.footnote}>SUA MESA. SEUS AMIGOS. SUAS CONQUISTAS.</AppText>
       </Animated.View>
+      </ScrollView>
     </KeyboardAvoidingView>
-  </Screen>;
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  keyboard:{flex:1,justifyContent:'center'},
-  content:{flex:1,justifyContent:'center',paddingVertical:18},
-  brand:{alignItems:'center',marginBottom:30},
+  safe:{flex:1,backgroundColor:colors.background},
+  keyboard:{flex:1},
+  scrollContent:{flexGrow:1,justifyContent:'center',paddingHorizontal:20,paddingVertical:22},
+  content:{width:'100%',justifyContent:'center',paddingVertical:10},
+  brand:{alignItems:'center',marginBottom:24},
   logo:{width:106,height:106,borderRadius:26,marginBottom:9},
   brandName:{fontSize:27,letterSpacing:-0.8},
   brandTagline:{fontSize:9,letterSpacing:2.1,marginTop:7},
