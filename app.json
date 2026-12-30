@@ -40,13 +40,6 @@
     },
     "ios": {
       "supportsTablet": true
-    },
-    "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "a206f90d-b5c7-40b8-80cb-d24fab36afa5"
-      }
-    },
-    "owner": "elvis_jaspion"
+    }
   }
 }

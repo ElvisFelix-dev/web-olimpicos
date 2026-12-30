@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -29,6 +29,8 @@ function InitialAvatar({ name, imageUrl, size = 50 }: { name: string; imageUrl?:
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const { user, refreshSession, signOut } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,14 +44,14 @@ export default function DashboardScreen() {
       setData(result);
       if (result.errors.length === 4 && result.errors.some(item => item.message.toLowerCase().includes('sessão'))) {
         await signOut();
-        router.replace('/login');
+        routerRef.current.replace('/login');
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível carregar o Dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [user?.id, refreshSession, signOut, router]);
+  }, [user?.id, refreshSession, signOut]);
 
   useEffect(() => { load(); }, [load]);
 
