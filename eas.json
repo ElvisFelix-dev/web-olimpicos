@@ -18,11 +18,12 @@
       }
     },
     "production": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      },
-      "autoIncrement": true
-    }
+  "environment": "production",
+  "distribution": "internal",
+  "android": {
+    "buildType": "apk"
+  },
+  "autoIncrement": true
+}
   }
 }
